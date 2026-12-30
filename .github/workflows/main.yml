@@ -1,0 +1,35 @@
+name: Build EXE
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tải thư viện cảm biến
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Invoke-WebRequest https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/download/v0.9.6/LibreHardwareMonitor.zip -OutFile lhm.zip
+          Expand-Archive lhm.zip lhm
+          New-Item -ItemType Directory lib | Out-Null
+          Copy-Item lhm/*.dll lib/
+      - name: Build
+        run: |
+          pip install PySide6 pythonnet pyinstaller
+          pyinstaller --noconfirm --onefile --windowed --uac-admin --name TempflowHUD --add-data "lib;lib" --collect-all pythonnet --collect-all clr_loader tempflow.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TempflowHUD
+          path: dist/TempflowHUD.exe
+      - name: Đăng bản phát hành
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v1.0.${{ github.run_number }}" dist/TempflowHUD.exe --title "TEMPFLOW HUD v1.0.${{ github.run_number }}" --notes "Tải TempflowHUD.exe và chạy." --target ${{ github.sha }}
